@@ -106,4 +106,61 @@ public class UserManagement {
             try { if (conn != null) conn.close(); } catch (SQLException e) { e.printStackTrace(); }
         }
     }
+
+    // 漏洞9: 跨文件反序列化风险（可被恶意序列化数据利用）
+    public static void loadUserData(String filename) {
+        try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(filename))) {
+            UserProfile profile = (UserProfile) ois.readObject(); // 危险的反序列化
+            System.out.println("加载用户数据: " + profile);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    // 漏洞10: 跨文件XXE注入风险
+    public static void parseUserXML(String xmlFile) {
+        try {
+            String xmlContent = new String(Files.readAllBytes(Paths.get(xmlFile)));
+            // 模拟XXE解析（实际中可能使用DocumentBuilder等）
+            System.out.println("解析XML: " + xmlContent);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    // 漏洞11: 跨文件路径遍历
+    public static void exportUserData(String username, String outputDir) {
+        try {
+            // 未校验路径合法性
+            String exportPath = outputDir + "/" + username + "_export.txt";
+            Files.write(Paths.get(exportPath), getUserInfo(username).getBytes());
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    // 漏洞12: 跨文件共享不安全对象
+    public static UserProfile getUserProfile(String username) {
+        String sql = "SELECT * FROM users WHERE username = '" + username + "'";
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+
+            if (rs.next()) {
+                // 返回包含敏感信息的对象（可能被其他文件滥用）
+                return new UserProfile(
+                        rs.getString("username"),
+                        rs.getString("password"), // 明文密码
+                        rs.getString("email")
+                );
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    public static Connection getConnection() throws SQLException {
+        return DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
+    }
 }
